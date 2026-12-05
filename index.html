@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review Check – product recommendation predictor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#14213d; --muted:#5b6678; --mist:#e8eef4; --paper:#fbfcfd; --line:#d3dce6;
+  --safe:#1f7a5a; --warn:#b97800; --risk:#c8362e; --accent:#2b4acb;
+  --display:'Bricolage Grotesque',Georgia,serif; --body:'IBM Plex Sans',system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --ink:#e8eef7; --muted:#9aa7bb; --mist:#0f1626; --paper:#172036; --line:#2a3550;
+    --safe:#46c496; --warn:#e6a93a; --risk:#ff6b60; --accent:#7f98ff;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--mist);color:var(--ink);font:16px/1.55 var(--body)}
+h1,h2,h3{font-family:var(--display);line-height:1.1;margin:0}
+.wrap{max-width:1120px;margin:0 auto;padding:32px 20px 64px}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:36px}
+.brand{font:700 1.25rem var(--display);display:flex;align-items:center;gap:10px}
+.brand svg{width:28px;height:28px}
+.api{font-size:.85rem;color:var(--muted);display:flex;align-items:center;gap:8px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--line)}
+.dot.ok{background:var(--safe)} .dot.bad{background:var(--risk)}
+.intro h1{font-size:clamp(2.2rem,5vw,3.6rem);max-width:15ch;letter-spacing:-.02em}
+.intro p{max-width:56ch;color:var(--muted);margin:14px 0 0;font-size:1.05rem}
+.samples{display:flex;flex-wrap:wrap;gap:10px;margin:26px 0 30px;align-items:center}
+.samples span{color:var(--muted);font-size:.9rem}
+.chip{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:999px;padding:8px 16px;font:500 .9rem var(--body);cursor:pointer;transition:border-color .15s,transform .15s}
+.chip:hover{border-color:var(--accent)} .chip:active{transform:scale(.97)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+
+form{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:28px}
+fieldset{border:0;padding:0;margin:0 0 28px}
+legend{font:700 1.15rem var(--display);padding:0;margin-bottom:4px}
+.hint{color:var(--muted);font-size:.88rem;margin:0 0 14px}
+label.f{display:block;font-weight:500;font-size:.92rem;margin-bottom:14px}
+input[type=text],input[type=number],textarea,select{
+  display:block;width:100%;margin-top:6px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;
+  background:var(--mist);color:var(--ink);font:400 .98rem var(--body);transition:border-color .15s,background .15s}
+textarea{min-height:120px;resize:vertical}
+input:focus,textarea:focus,select:focus{border-color:var(--accent);background:var(--paper);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
+.row{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.row2{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+@media(max-width:620px){.row,.row2{grid-template-columns:1fr}}
+.count{float:right;font-weight:400;color:var(--muted);font-size:.8rem}
+
+.actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.go{background:var(--ink);color:var(--paper);border:0;border-radius:10px;padding:14px 26px;font:600 1rem var(--body);cursor:pointer;transition:transform .15s,opacity .15s}
+.go:hover{opacity:.9} .go:active{transform:scale(.98)} .go:disabled{opacity:.5;cursor:wait}
+.ghost{background:none;border:0;color:var(--muted);font:500 .92rem var(--body);cursor:pointer;text-decoration:underline;padding:8px}
+
+aside{position:sticky;top:20px}
+@media(max-width:860px){aside{position:static}}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:28px;min-height:420px}
+.empty{color:var(--muted);text-align:center;padding:56px 12px}
+.empty svg{width:64px;height:64px;margin-bottom:12px;opacity:.55}
+.empty h2{font-size:1.3rem;color:var(--ink);margin-bottom:8px}
+
+.gauge{width:100%;max-width:300px;display:block;margin:0 auto}
+.gauge .track{stroke:var(--line)}
+.gauge .fill{transition:stroke-dashoffset 1.1s cubic-bezier(.2,.8,.2,1),stroke .4s}
+.pct{font:700 2.8rem var(--display);text-align:center;margin-top:-62px}
+.pct small{display:block;font:400 .85rem var(--body);color:var(--muted);margin-top:2px}
+.verdict{margin:34px 0 6px;font-size:1.6rem;text-align:center}
+.verdict.safe{color:var(--safe)} .verdict.warn{color:var(--warn)} .verdict.risk{color:var(--risk)}
+.explain{text-align:center;color:var(--muted);max-width:40ch;margin:0 auto 22px}
+.checks{border-top:1px solid var(--line);padding-top:18px}
+.checks h3{font-size:1.05rem;margin-bottom:4px}
+.checks ul{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:8px}
+.checks li{display:flex;gap:10px;font-size:.92rem;align-items:flex-start}
+.checks li i{flex:none;width:18px;height:18px;border-radius:50%;margin-top:3px;display:grid;place-items:center;color:#fff;font:700 11px var(--body);font-style:normal}
+.i-ok{background:var(--safe)} .i-bad{background:var(--risk)}
+.err{border:1px solid var(--risk);color:var(--risk);border-radius:10px;padding:14px;font-size:.92rem}
+.spin{width:44px;height:44px;border:4px solid var(--line);border-top-color:var(--accent);border-radius:50%;margin:100px auto 14px;animation:s .8s linear infinite}
+@keyframes s{to{transform:rotate(360deg)}}
+.note{font-size:.8rem;color:var(--muted);margin-top:16px;text-align:center}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:.01s!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3l11 4v8c0 7-5 12-11 14C10 27 5 22 5 15V7z"/><path d="M11 16l4 4 7-8"/></svg>
+      Review Check
+    </div>
+    <div class="api" role="status"><span class="dot" id="dot"></span><span id="apiText">Checking server…</span></div>
+  </header>
+
+  <section class="intro">
+    <h1>Will this customer recommend the product?</h1>
+    <p>Enter a clothing review and a few details. The model estimates how likely the customer is to recommend the product, based on patterns learned from thousands of real reviews.</p>
+  </section>
+
+  <div class="samples">
+    <span>Try an example:</span>
+    <button class="chip" type="button" data-sample="pos">Happy customer</button>
+    <button class="chip" type="button" data-sample="neg">Unhappy customer</button>
+  </div>
+
+  <div class="grid">
+    <form id="form" novalidate>
+      <fieldset>
+        <legend>The review</legend>
+        <p class="hint">Write it the way a customer would. More text gives a more reliable result.</p>
+        <label class="f">Review title
+          <input type="text" id="title" placeholder="e.g. Perfect fit" autocomplete="off">
+        </label>
+        <label class="f">Review text <span class="count" data-for="review_text"></span>
+          <textarea id="review_text" placeholder="What the customer said about the product"></textarea>
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Product details</legend>
+        <div class="row">
+          <label class="f">Division
+            <select id="division_name">
+              <option>Unknown</option><option>General</option><option>General Petite</option><option>Initmates</option>
+            </select>
+          </label>
+          <label class="f">Department
+            <select id="department_name">
+              <option>Unknown</option><option>Tops</option><option>Dresses</option><option>Bottoms</option><option>Intimate</option><option>Jackets</option><option>Trend</option>
+            </select>
+          </label>
+          <label class="f">Class
+            <select id="class_name">
+              <option>Unknown</option><option>Dresses</option><option>Knits</option><option>Blouses</option><option>Sweaters</option><option>Pants</option><option>Jeans</option><option>Fine gauge</option><option>Skirts</option><option>Jackets</option><option>Lounge</option><option>Swim</option><option>Outerwear</option><option>Shorts</option><option>Sleep</option><option>Legwear</option><option>Intimates</option><option>Layering</option><option>Trend</option><option>Casual bottoms</option><option>Chemises</option>
+            </select>
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Customer details</legend>
+        <div class="row2">
+          <label class="f">Age
+            <input type="number" id="age" min="10" max="100" placeholder="e.g. 30">
+          </label>
+          <label class="f">Positive feedback count
+            <input type="number" id="positive_feedback_count" min="0" placeholder="Helpful votes on the review">
+          </label>
+        </div>
+      </fieldset>
+
+      <div class="actions">
+        <button class="go" type="submit" id="go">Check this review</button>
+        <button class="ghost" type="button" id="reset">Clear form</button>
+      </div>
+    </form>
+
+    <aside aria-live="polite">
+      <div class="panel" id="panel"></div>
+    </aside>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const textIds = ['title','review_text'];
+const selIds = ['division_name','department_name','class_name'];
+const numIds = ['age','positive_feedback_count'];
+
+const SAMPLES = {
+  pos:{title:'Perfect fit',
+    review_text:'I love this blouse. The fabric is soft, the fit is true to size and it looks great with jeans or a skirt. I have already worn it three times and it still looks new. Would happily buy it again in another colour.',
+    division_name:'General',department_name:'Tops',class_name:'Blouses',
+    age:30,positive_feedback_count:3},
+  neg:{title:'Very disappointed',
+    review_text:'The fabric feels cheap and it tore after one wash. The sizing is completely off and the colour looks nothing like the photo. I returned it and would not recommend it to anyone.',
+    division_name:'General',department_name:'Tops',class_name:'Blouses',
+    age:42,positive_feedback_count:0}
+};
+
+function fill(d){
+  [...textIds,...numIds].forEach(k=>$(k).value=d[k]??'');
+  selIds.forEach(k=>$(k).value=d[k]??'Unknown');
+  updateCounts();
+}
+function updateCounts(){
+  document.querySelectorAll('.count').forEach(c=>{
+    const n=$(c.dataset.for).value.trim().split(/\s+/).filter(Boolean).length;
+    c.textContent=n?n+' words':'';
+  });
+}
+document.querySelectorAll('textarea').forEach(t=>t.addEventListener('input',updateCounts));
+document.querySelectorAll('[data-sample]').forEach(b=>b.addEventListener('click',()=>{
+  fill(SAMPLES[b.dataset.sample]);
+  $('panel').scrollIntoView({block:'nearest',behavior:'smooth'});
+  showEmpty('Example loaded','Press “Check this review” to see the result.');
+}));
+$('reset').addEventListener('click',()=>{fill({});showEmpty()});
+
+function showEmpty(h='No result yet',p='Fill in a review, or try one of the examples, then press “Check this review”.'){
+  $('panel').innerHTML=`<div class="empty">
+    <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><circle cx="28" cy="28" r="16"/><path d="M40 40l14 14"/></svg>
+    <h2>${h}</h2><p>${p}</p></div>`;
+}
+
+// Plain-language checks derived from the form, shown next to (not instead of) the model score.
+function checks(d){
+  const wc = d.review_text.trim().split(/\s+/).filter(Boolean).length;
+  const text = (d.title+' '+d.review_text).toLowerCase();
+  const negative = /(return|cheap|tore|disappoint|poor|waste|ripped|too small|too big|itchy|refund|not recommend)/.test(text);
+  return [
+    [d.title.trim().length>0,'Review has a title','Review has no title'],
+    [wc>=20,'Review is written in detail','Review text is very short'],
+    [!negative,'No complaint words spotted','Mentions returns, poor quality or similar complaints'],
+    [d.positive_feedback_count>0,'Other shoppers found it helpful','No helpful votes on this review']
+  ];
+}
+
+function render(prob,d){
+  const pct=Math.round(prob*100);
+  const level=prob>=.5?'safe':prob>=.3?'warn':'risk';
+  const label={safe:'Likely recommended',warn:'Mixed feelings',risk:'Unlikely to recommend'}[level];
+  const msg={safe:'The model finds many patterns linked to customers who recommend the product.',
+    warn:'The review has both positive and negative signals, so the model is not sure.',
+    risk:'The model finds many patterns linked to customers who do not recommend the product.'}[level];
+  const color=`var(--${level})`;
+  const len=Math.PI*100; // half-circle, r=100
+  const list=checks(d).map(([ok,good,bad])=>`<li><i class="${ok?'i-ok':'i-bad'}" aria-hidden="true">${ok?'✓':'!'}</i><span>${ok?good:bad}</span></li>`).join('');
+  $('panel').innerHTML=`
+    <svg class="gauge" viewBox="0 0 240 130" role="img" aria-label="Recommendation probability ${pct} percent">
+      <path class="track" d="M20 120 A100 100 0 0 1 220 120" fill="none" stroke-width="18" stroke-linecap="round"/>
+      <path class="fill" id="arc" d="M20 120 A100 100 0 0 1 220 120" fill="none" stroke="${color}" stroke-width="18" stroke-linecap="round"
+        stroke-dasharray="${len}" stroke-dashoffset="${len}"/>
+    </svg>
+    <div class="pct"><span id="num">0</span>%<small>chance of recommending</small></div>
+    <h2 class="verdict ${level}">${label}</h2>
+    <p class="explain">${msg}</p>
+    <div class="checks"><h3>Things to notice in the review</h3>
+      <ul>${list}</ul></div>
+    <p class="note">Model score and checklist are guidance, not a guarantee about any single customer.</p>`;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    $('arc').style.strokeDashoffset=len*(1-prob);
+    const t0=performance.now(),dur=1100;
+    (function tick(t){const k=Math.min((t-t0)/dur,1);$('num').textContent=Math.round(pct*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(tick)})(t0);
+  }));
+}
+
+function collect(){
+  const d={};
+  textIds.forEach(k=>d[k]=$(k).value.trim());
+  selIds.forEach(k=>d[k]=$(k).value);
+  numIds.forEach(k=>d[k]=parseInt($(k).value,10)||0);
+  return d;
+}
+
+$('form').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const d=collect();
+  if(!d.title && !d.review_text){
+    $('panel').innerHTML='<div class="err">Add at least a review title or review text so there is something to check.</div>';
+    (d.title===''?$('title'):$('review_text')).focus();return;
+  }
+  if(!d.age){
+    $('panel').innerHTML='<div class="err">Enter the customer’s age.</div>';
+    $('age').focus();return;
+  }
+  $('go').disabled=true;$('go').textContent='Checking…';
+  $('panel').innerHTML='<div class="spin" role="status" aria-label="Checking"></div><p class="note">Analysing the review…</p>';
+  try{
+    const r=await fetch('/predict',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
+    if(!r.ok) throw new Error('Server returned '+r.status);
+    const out=await r.json();
+    render(out.probability,d);
+    $('panel').scrollIntoView({block:'nearest',behavior:'smooth'});
+  }catch(err){
+    $('panel').innerHTML=`<div class="err"><b>Could not get a result.</b><br>${err.message}. Make sure the FastAPI server is running and the model file loaded, then try again.</div>`;
+  }finally{$('go').disabled=false;$('go').textContent='Check this review';}
+});
+
+// Server status: any response from the API (even 405/422) means it is reachable.
+fetch('/predict',{method:'GET'}).then(()=>{$('dot').className='dot ok';$('apiText').textContent='Model server connected'})
+  .catch(()=>{$('dot').className='dot bad';$('apiText').textContent='Server not reachable'});
+
+showEmpty();
+</script>
+</body>
+</html>
